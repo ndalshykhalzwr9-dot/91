@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>إدارة التراخيص — نضال لإدارة الأعمال (Admin)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --gold: #d4af37;
+      --gold-2: #facc15;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --err: #dc2626;
+      --info: #0284c7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .admin-lock {
+      position: fixed; inset: 0; z-index: 9999;
+      background: radial-gradient(circle at top, #172554, #050811);
+      display: grid; place-items: center; padding: 16px;
+    }
+    .admin-lock.hidden { display: none; }
+    .lock-card {
+      width: 400px; max-width: 100%;
+      background: var(--panel); border: 2px solid var(--gold); border-radius: 12px;
+      padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,.65);
+    }
+    .lock-card h2 { margin: 0 0 6px; color: var(--gold-2); font-size: 18px; }
+    .lock-card p { margin: 0 0 14px; color: var(--muted); font-size: 12px; }
+
+    .topbar {
+      background: linear-gradient(90deg, #090d16, #172554);
+      border-bottom: 2px solid var(--gold);
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-badge {
+      width: 42px; height: 42px; border-radius: 8px;
+      background: var(--gold); color: #090d16;
+      display: grid; place-items: center; font-weight: 900; font-size: 18px;
+    }
+    .brand h1 { margin: 0; font-size: 18px; color: var(--gold-2); }
+    .brand small { color: #cbd5e1; font-size: 12px; }
+    .status-pill {
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: bold;
+      background: #1e293b; border: 1px solid var(--border);
+    }
+    .status-ok { color: #4ade80; border-color: #166534; background: #052e16; }
+    .status-err { color: #fca5a5; border-color: #991b1b; background: #450a0a; }
+    .container { max-width: 1420px; margin: 18px auto; padding: 0 14px; }
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px; margin-bottom: 16px;
+    }
+    .stat-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+    }
+    .stat-card .label { color: var(--muted); font-size: 12px; }
+    .stat-card .val { font-size: 24px; font-weight: 900; color: var(--gold-2); margin-top: 4px; }
+    .panel {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; margin-bottom: 16px;
+    }
+    .panel h2 {
+      margin: 0 0 12px; font-size: 16px; color: var(--gold-2);
+      border-bottom: 1px solid var(--border); padding-bottom: 8px;
+    }
+    .grid-form {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px;
+    }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%; padding: 9px 10px; border-radius: 7px;
+      border: 1px solid var(--border); background: #090d16; color: var(--text); font-size: 13px;
+    }
+    textarea.code-area {
+      font-family: Consolas, monospace;
+      direction: ltr;
+      text-align: left;
+      min-height: 150px;
+    }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    button {
+      padding: 7px 11px; border-radius: 7px; border: none; cursor: pointer;
+      font-weight: bold; font-size: 12px; transition: transform .06s ease, opacity .15s ease;
+    }
+    button:active { transform: scale(0.98); }
+    .btn-gold { background: var(--gold); color: #090d16; }
+    .btn-ok { background: var(--ok); color: #fff; }
+    .btn-warn { background: var(--warn); color: #fff; }
+    .btn-err { background: var(--err); color: #fff; }
+    .btn-info { background: var(--info); color: #fff; }
+    .btn-dark { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+    .alert {
+      margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: 13px; display: none;
+    }
+    .alert.show { display: block; }
+    .alert.ok { background: #052e16; border: 1px solid #166534; color: #86efac; }
+    .alert.err { background: #450a0a; border: 1px solid #991b1b; color: #fca5a5; }
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin-bottom: 10px;
+    }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 1120px; }
+    th, td { border: 1px solid var(--border); padding: 7px; text-align: right; vertical-align: middle; }
+    th { background: #090d16; color: var(--gold-2); position: sticky; top: 0; }
+    .badge { padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; display: inline-block; }
+    .b-active { background: #052e16; color: #4ade80; border: 1px solid #166534; }
+    .b-stopped { background: #450a0a; color: #fca5a5; border: 1px solid #991b1b; }
+    .b-expired { background: #451a03; color: #fcd34d; border: 1px solid #92400e; }
+    .b-life { background: #172554; color: #fde047; border: 1px solid #d4af37; }
+    .log-box {
+      background: #050811; border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px; max-height: 180px; overflow-y: auto; font-family: Consolas, monospace; font-size: 12px;
+    }
+    .log-item { padding: 3px 0; border-bottom: 1px dashed #1e293b; color: #cbd5e1; }
+    .mono { font-family: Consolas, monospace; direction: ltr; display: inline-block; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 999;
+      background: rgba(2, 6, 23, 0.82);
+      display: none; place-items: center; padding: 14px;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal-card {
+      width: 960px; max-width: 100%; max-height: 90vh; overflow: auto;
+      background: var(--panel); border: 2px solid var(--gold); border-radius: 12px; padding: 16px;
+    }
+    .modal-hdr {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 12px;
+    }
+    .modal-hdr h3 { margin: 0; color: var(--gold-2); font-size: 16px; }
+    .features-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px;
+      margin-bottom: 12px;
+    }
+    .feat-box {
+      background: #090d16; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+      display: flex; align-items: center; gap: 8px; font-size: 12px;
+    }
+    .feat-box input { width: auto; }
+    .hist-row {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+      background: #090d16; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="admin-lock" id="adminLock">
+    <div class="lock-card">
+      <h2>قفل لوحة المالك</h2>
+      <p>أدخل كلمة سر لوحة الإدارة للدخول (الافتراضية: 123)</p>
+      <label>كلمة السر</label>
+      <input type="password" id="adminPassInput" placeholder="•••" autocomplete="off" />
+      <div class="btn-row">
+        <button type="button" class="btn-gold" id="btnUnlockAdmin" style="flex:1;">دخول للوحة</button>
+      </div>
+      <div id="adminLockErr" class="alert err" style="margin-top:10px;">كلمة السر غير صحيحة.</div>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">N</div>
+      <div>
+        <h1>لوحة المالك — نضال لإدارة الأعمال</h1>
+        <small>إدارة التراخيص، الأجهزة، مدد التفعيل، النسخ الاحتياطية، والميزات المخصصة</small>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <span id="connStatus" class="status-pill">جاري الفحص...</span>
+      <button type="button" class="btn-info" id="btnTestConn">فحص الاتصال</button>
+      <button type="button" class="btn-dark" id="btnRefresh">تحديث فوري</button>
+      <button type="button" class="btn-warn" id="btnChangeAdminPass">تغيير كلمة السر</button>
+      <button type="button" class="btn-err" id="btnLockAdmin">قفل اللوحة</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="stats">
+      <div class="stat-card"><div class="label">إجمالي الأكواد</div><div class="val" id="statTotal">0</div></div>
+      <div class="stat-card"><div class="label">الأكواد الفعالة</div><div class="val" id="statActive">0</div></div>
+      <div class="stat-card"><div class="label">الأكواد المتوقفة</div><div class="val" id="statStopped">0</div></div>
+      <div class="stat-card"><div class="label">الأكواد المنتهية</div><div class="val" id="statExpired">0</div></div>
+    </section>
+
+    <section class="panel">
+      <h2>إنشاء كود تفعيل جديد وتهيئة غرفة الزبون</h2>
+      <div class="grid-form">
+        <div>
+          <label>اسم الزبون / الشركة *</label>
+          <input type="text" id="ownerName" placeholder="مثال: شركة شيخ الزور للأقمشة" />
+        </div>
+        <div>
+          <label>رقم الهاتف</label>
+          <input type="text" id="ownerPhone" placeholder="مثال: 0998154791" />
+        </div>
+        <div>
+          <label>كود مخصص (اختياري)</label>
+          <input type="text" id="customKey" placeholder="مثال: MON-2026-VIP" />
+        </div>
+        <div>
+          <label>مدة التفعيل</label>
+          <select id="planDuration">
+            <option value="1M">شهر واحد</option>
+            <option value="2M">شهرين</option>
+            <option value="3M">3 أشهر</option>
+            <option value="1Y" selected>سنة واحدة</option>
+            <option value="2Y">سنتين</option>
+            <option value="LIFETIME">إلى الأبد (LIFETIME)</option>
+          </select>
+        </div>
+        <div>
+          <label>تاريخ الانتهاء (تلقائي أو يدوي)</label>
+          <input type="date" id="expiresAt" />
+        </div>
+        <div>
+          <label>عدد الأجهزة المسموحة</label>
+          <input type="number" id="maxDevices" value="1" min="1" max="100" />
+        </div>
+        <div>
+          <label>العملة الافتراضية</label>
+          <select id="defaultCurrency">
+            <option value="USD">دولار (USD)</option>
+            <option value="SYP">ليرة سورية (SYP)</option>
+          </select>
+        </div>
+        <div>
+          <label>سعر الصرف الافتراضي</label>
+          <input type="number" id="defaultRate" value="1" step="any" />
+        </div>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn-gold" id="btnCreateKey">توليد الكود وحفظه في السحابة</button>
+        <button type="button" class="btn-dark" id="btnExportJson">تصدير نسخة JSON</button>
+        <button type="button" class="btn-dark" id="btnImportTrigger">استيراد JSON</button>
+        <input type="file" id="importFile" accept=".json" style="display:none;" />
+      </div>
+      <div id="adminAlert" class="alert"></div>
+    </section>
+
+    <section class="panel">
+      <h2>قائمة التراخيص والأكواد</h2>
+      <div class="toolbar">
+        <input type="text" id="searchBox" placeholder="بحث بالكود أو اسم الزبون أو الهاتف..." style="max-width:340px;" />
+        <select id="filterStatus" style="max-width:190px;">
+          <option value="all">كل الحالات</option>
+          <option value="active">فعال</option>
+          <option value="stopped">متوقف</option>
+          <option value="expired">منتهي</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>الكود</th>
+              <th>الزبون</th>
+              <th>الهاتف</th>
+              <th>رمز PIN</th>
+              <th>المدة / الانتهاء</th>
+              <th>الأجهزة</th>
+              <th>الحالة</th>
+              <th>إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="licensesBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>سجل العمليات والتشخيص</h2>
+      <div id="logBox" class="log-box"></div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="customerModal">
+    <div class="modal-card">
+      <div class="modal-hdr">
+        <h3 id="modalTitle">إدارة الزبون</h3>
+        <button type="button" class="btn-err" id="btnCloseModal">إغلاق</button>
+      </div>
+
+      <div style="background:#090d16;border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <h4 style="margin:0;color:var(--gold-2);">إدارة الأجهزة المرتبطة بالترخيص</h4>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <label style="margin:0;">الحد الأقصى:</label>
+            <input type="number" id="modalMaxDevices" min="1" max="100" style="width:76px;" />
+            <button type="button" class="btn-info" id="btnSaveMaxDevices">حفظ العدد</button>
+            <input type="text" id="newDeviceIdInput" placeholder="معرّف الجهاز DEV-XXXX" style="width:170px;" />
+            <button type="button" class="btn-ok" id="btnAddDevice">+ إضافة جهاز</button>
+            <button type="button" class="btn-dark" id="btnClearAllDevices">إلغاء كل الأجهزة</button>
+          </div>
+        </div>
+        <div id="devicesListBox"></div>
+      </div>
+
+      <div id="tabFeaturesBox">
+        <h4 style="margin:0 0 8px;color:var(--gold-2);">تفعيل / إيقاف ميزات البرنامج لهذا الزبون</h4>
+        <div class="features-grid" id="featuresChecks"></div>
+
+        <h4 style="margin:12px 0 6px;color:var(--gold-2);">إضافة / تعديل ميزة مخصصة عبر كود برمجي (JavaScript)</h4>
+        <label style="display:flex;align-items:center;gap:8px;color:var(--text);margin-bottom:8px;">
+          <input type="checkbox" id="customFeatureEnabled" style="width:auto;" />
+          تفعيل الكود البرمجي المخصص لهذا الزبون
+        </label>
+        <textarea id="customFeatureCode" class="code-area" placeholder="// مثال: إضافة زر أو تعديل واجهة للزبون"></textarea>
+        <div class="btn-row">
+          <button type="button" class="btn-ok" id="btnSaveFeaturesAndCode">حفظ الميزات والكود في السحابة</button>
+        </div>
+      </div>
+
+      <hr style="border-color:var(--border);margin:16px 0;" />
+
+      <div id="tabBackupsBox">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <h4 style="margin:0;color:var(--gold-2);">النسخ الاحتياطية وسجل العمليات للزبون</h4>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn-info" id="btnDownloadLatestBackup">تنزيل آخر نسخة</button>
+            <button type="button" class="btn-warn" id="btnRestoreLatestBackup">استعادة آخر نسخة فوراً</button>
+          </div>
+        </div>
+        <div id="backupLatestInfo" class="log-item" style="margin-bottom:10px;">جاري التحميل...</div>
+        <div id="backupHistoryList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const DB_URL = "https://nidal-business-default-rtdb.firebaseio.com";
+      const CACHE_KEY = "nidal_admin_licenses_cache_v1";
+      const ADMIN_PASS_KEY = "nidal_admin_pass_v1";
+      const DEFAULT_ADMIN_PASS = "123";
+      const FEATURE_KEYS = [
+        ["pos_restaurant", "كاشير المطاعم"],
+        ["pos_supermarket", "كاشير السوبر ماركت"],
+        ["bom", "التصنيع والوصفات (BOM)"],
+        ["journal", "دفتر اليومية"],
+        ["reports", "التقارير والبحث"],
+        ["year_close", "إقفال السنة المالية"],
+        ["print_thermal", "الطباعة الحرارية"],
+        ["excel_export", "تصدير Excel"]
+      ];
+
+      let licensesMap = {};
+      let pinsMap = {};
+      let currentModalKey = "";
+      let currentBackupBundle = { latest: null, history: {} };
+
+      const $ = (id) => document.getElementById(id);
+
+      function getAdminPass() {
+        return String(localStorage.getItem(ADMIN_PASS_KEY) || DEFAULT_ADMIN_PASS);
+      }
+
+      function unlockAdmin() {
+        const entered = String(($("adminPassInput") && $("adminPassInput").value) || "").trim();
+        if (entered === getAdminPass()) {
+          $("adminLock").classList.add("hidden");
+          $("adminLockErr").classList.remove("show");
+          $("adminPassInput").value = "";
+          loadLicenses();
+        } else {
+          $("adminLockErr").classList.add("show");
+        }
+      }
+
+      function log(msg) {
+        const time = new Date().toLocaleTimeString("ar-SY");
+        const el = document.createElement("div");
+        el.className = "log-item";
+        el.textContent = `[${time}] ${msg}`;
+        $("logBox").prepend(el);
+      }
+
+      function showAlert(msg, type = "ok") {
+        const el = $("adminAlert");
+        el.textContent = msg;
+        el.className = `alert show ${type}`;
+      }
+
+      function setConn(ok, text) {
+        const el = $("connStatus");
+        el.textContent = text;
+        el.className = `status-pill ${ok ? "status-ok" : "status-err"}`;
+      }
+
+      async function rtdb(path, method = "GET", body = null) {
+        const cleanPath = path.replace(/^\/+/, "");
+        const url = `${DB_URL}/${cleanPath}.json`;
+        const opts = { method, headers: { "Content-Type": "application/json" } };
+        if (body !== null) opts.body = JSON.stringify(body);
+        const res = await fetch(url, opts);
+        if (!res.ok) {
+          const txt = await res.text();
+          throw new Error(`HTTP ${res.status}: ${txt}`);
+        }
+        return res.json();
+      }
+
+      function generateKey() {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        const part = (len) => Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+        return `NDL-${part(4)}-${part(4)}`;
+      }
+
+      function calcExpiryByPlan(plan) {
+        const d = new Date();
+        if (plan === "1M") d.setMonth(d.getMonth() + 1);
+        else if (plan === "2M") d.setMonth(d.getMonth() + 2);
+        else if (plan === "3M") d.setMonth(d.getMonth() + 3);
+        else if (plan === "2Y") d.setFullYear(d.getFullYear() + 2);
+        else if (plan === "LIFETIME") return "LIFETIME";
+        else d.setFullYear(d.getFullYear() + 1);
+        return d.toISOString().slice(0, 10);
+      }
+
+      function isLifetimeLic(item) {
+        return Boolean(item && (item.isLifetime === true || item.expiresAt === "LIFETIME" || item.plan === "LIFETIME"));
+      }
+
+      function isExpired(item) {
+        if (!item || isLifetimeLic(item) || !item.expiresAt) return false;
+        const today = new Date().toISOString().slice(0, 10);
+        return item.expiresAt < today;
+      }
+
+      function getDevicesArray(item) {
+        const list = Array.isArray(item.devices) ? item.devices.filter(Boolean) : [];
+        if (!list.length && item.deviceId) list.push(String(item.deviceId));
+        return [...new Set(list)];
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+      }
+
+      function renderStats() {
+        const items = Object.values(licensesMap);
+        let active = 0, stopped = 0, expired = 0;
+        items.forEach((it) => {
+          if (isExpired(it)) expired++;
+          else if (it.status === "active") active++;
+          else stopped++;
+        });
+        $("statTotal").textContent = items.length;
+        $("statActive").textContent = active;
+        $("statStopped").textContent = stopped;
+        $("statExpired").textContent = expired;
+      }
+
+      function renderTable() {
+        const q = ($("searchBox").value || "").trim().toLowerCase();
+        const f = $("filterStatus").value;
+        const tbody = $("licensesBody");
+        tbody.innerHTML = "";
+
+        const entries = Object.entries(licensesMap).filter(([k, v]) => {
+          const exp = isExpired(v);
+          const st = exp ? "expired" : (v.status || "stopped");
+          if (f !== "all" && st !== f) return false;
+          const pin = String(pinsMap[k] || "");
+          const devs = getDevicesArray(v).join(" ");
+          const hay = `${k} ${v.ownerName || ""} ${v.phone || ""} ${pin} ${devs}`.toLowerCase();
+          return !q || hay.includes(q);
+        });
+
+        if (!entries.length) {
+          tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:#94a3b8;">لا توجد أكواد مطابقة</td></tr>`;
+          return;
+        }
+
+        entries.forEach(([key, item]) => {
+          const life = isLifetimeLic(item);
+          const exp = isExpired(item);
+          const badge = life
+            ? `<span class="badge b-life">إلى الأبد</span>`
+            : exp
+              ? `<span class="badge b-expired">منتهي</span>`
+              : item.status === "active"
+                ? `<span class="badge b-active">فعال</span>`
+                : `<span class="badge b-stopped">متوقف</span>`;
+          const pinVal = pinsMap[key] || "";
+          const devs = getDevicesArray(item);
+          const maxDev = Number(item.maxDevices || 1);
+
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td><span class="mono"><b>${escapeHtml(key)}</b></span></td>
+            <td>${escapeHtml(item.ownerName || "")}</td>
+            <td>${escapeHtml(item.phone || "")}</td>
+            <td>
+              <span class="mono" data-pin-txt="${escapeHtml(key)}">${pinVal ? "••••" : "-"}</span>
+              ${pinVal ? `<button type="button" class="btn-dark" data-act="reveal_pin" data-key="${escapeHtml(key)}" data-pin="${escapeHtml(pinVal)}">إظهار</button>` : ""}
+            </td>
+            <td>${life ? "LIFETIME" : escapeHtml(item.expiresAt || "-")}</td>
+            <td><span class="mono">${devs.length} / ${maxDev}</span></td>
+            <td>${badge}</td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn-gold" data-act="manage" data-key="${escapeHtml(key)}">أجهزة / ميزات / نسخ</button>
+              <button type="button" class="btn-info" data-act="copy" data-key="${escapeHtml(key)}">نسخ</button>
+              <button type="button" class="${item.status === "active" ? "btn-err" : "btn-ok"}" data-act="toggle" data-key="${escapeHtml(key)}">
+                ${item.status === "active" ? "إيقاف" : "تفعيل"}
+              </button>
+              <button type="button" class="btn-warn" data-act="renew" data-key="${escapeHtml(key)}">+1 سنة</button>
+              <button type="button" class="btn-dark" data-act="unbind" data-key="${escapeHtml(key)}">فك الأجهزة</button>
+              <button type="button" class="btn-err" data-act="del" data-key="${escapeHtml(key)}">حذف</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      async function loadPinsFromTenants(keys) {
+        pinsMap = {};
+        await Promise.all(keys.map(async (k) => {
+          try {
+            const p = await rtdb(`tenants/${encodeURIComponent(k)}/profile/quickPin`, "GET");
+            if (p) pinsMap[k] = String(p);
+          } catch (_) {}
+        }));
+      }
+
+      async function loadLicenses() {
+        try {
+          const data = await rtdb("licenses");
+          licensesMap = data && typeof data === "object" ? data : {};
+          localStorage.setItem(CACHE_KEY, JSON.stringify(licensesMap));
+          await loadPinsFromTenants(Object.keys(licensesMap));
+          setConn(true, "متصل بـ Firebase RTDB");
+          log(`تم تحميل ${Object.keys(licensesMap).length} كود من السحابة.`);
+        } catch (err) {
+          const cached = localStorage.getItem(CACHE_KEY);
+          licensesMap = cached ? JSON.parse(cached) : {};
+          setConn(false, "خطأ اتصال (وضع محلي)");
+          showAlert(`تعذر الاتصال بـ Firebase: ${err.message}`, "err");
+          log(`خطأ تحميل: ${err.message}`);
+        }
+        renderStats();
+        renderTable();
+      }
+
+      function renderDevicesModal(key) {
+        const item = licensesMap[key] || {};
+        const devs = getDevicesArray(item);
+        $("modalMaxDevices").value = Number(item.maxDevices || 1);
+        $("devicesListBox").innerHTML = devs.length
+          ? devs.map((dev) => `
+              <div class="hist-row">
+                <span class="mono"><b>${escapeHtml(dev)}</b></span>
+                <button type="button" class="btn-err" data-rm-dev="${escapeHtml(dev)}">إلغاء الجهاز</button>
+              </div>
+            `).join("")
+          : `<div class="log-item">لا توجد أجهزة مرتبطة حالياً.</div>`;
+      }
+
+      async function persistDevices(key, nextDevices, nextMax) {
+        const item = licensesMap[key];
+        if (!item) return;
+        const cleanDevs = [...new Set((nextDevices || []).map((x) => String(x || "").trim()).filter(Boolean))];
+        const maxDev = Math.max(1, Number(nextMax || item.maxDevices || 1));
+        const primaryDev = cleanDevs[0] || "";
+        await rtdb(`licenses/${encodeURIComponent(key)}/devices`, "PUT", cleanDevs);
+        await rtdb(`licenses/${encodeURIComponent(key)}/deviceId`, "PUT", primaryDev);
+        await rtdb(`licenses/${encodeURIComponent(key)}/maxDevices`, "PUT", maxDev);
+        item.devices = cleanDevs;
+        item.deviceId = primaryDev;
+        item.maxDevices = maxDev;
+        localStorage.setItem(CACHE_KEY, JSON.stringify(licensesMap));
+        renderDevicesModal(key);
+        renderTable();
+      }
+
+      function renderFeatureChecks(flags = {}) {
+        $("featuresChecks").innerHTML = FEATURE_KEYS.map(([key, label]) => {
+          const checked = flags[key] !== false ? "checked" : "";
+          return `<label class="feat-box"><input type="checkbox" data-feat="${key}" ${checked} /><span>${label}</span></label>`;
+        }).join("");
+      }
+
+      async function openCustomerModal(key) {
+        currentModalKey = key;
+        const item = licensesMap[key] || {};
+        $("modalTitle").textContent = `إدارة الزبون: ${item.ownerName || key} (${key})`;
+        $("newDeviceIdInput").value = "";
+        renderDevicesModal(key);
+        $("customerModal").classList.add("open");
+
+        let flags = {};
+        let customFeature = { enabled: false, code: "" };
+        try {
+          const [fRes, cRes, bRes] = await Promise.all([
+            rtdb(`tenants/${encodeURIComponent(key)}/featureFlags`, "GET"),
+            rtdb(`tenants/${encodeURIComponent(key)}/customFeature`, "GET"),
+            rtdb(`backups/${encodeURIComponent(key)}`, "GET")
+          ]);
+          if (fRes && typeof fRes === "object") flags = fRes;
+          if (cRes && typeof cRes === "object") customFeature = cRes;
+          currentBackupBundle = {
+            latest: (bRes && bRes.latest) || null,
+            history: (bRes && bRes.history && typeof bRes.history === "object") ? bRes.history : {}
+          };
+        } catch (err) {
+          log(`تعذر تحميل تفاصيل الزبون ${key}: ${err.message}`);
+        }
+
+        renderFeatureChecks(flags);
+        $("customFeatureEnabled").checked = Boolean(customFeature.enabled);
+        $("customFeatureCode").value = customFeature.code || "";
+
+        const latest = currentBackupBundle.latest;
+        if (latest && latest.savedAt) {
+          $("backupLatestInfo").textContent = `آخر نسخة محفوظة: ${latest.savedAt} | السبب: ${latest.reason || "-"} | الجهاز: ${latest.deviceId || "-"}`;
+        } else {
+          $("backupLatestInfo").textContent = "لا توجد نسخة احتياطية سحابية مسجلة لهذا الزبون بعد.";
+        }
+
+        const histEntries = Object.entries(currentBackupBundle.history || {}).sort((a, b) => Number(b[0]) - Number(a[0]));
+        $("backupHistoryList").innerHTML = histEntries.length
+          ? histEntries.slice(0, 25).map(([stamp, snap]) => {
+              const dt = snap && snap.savedAt ? snap.savedAt : new Date(Number(stamp)).toISOString();
+              return `
+                <div class="hist-row">
+                  <div>
+                    <span class="mono"><b>${escapeHtml(dt)}</b></span>
+                    <small style="color:var(--muted);margin-right:8px;">${escapeHtml((snap && snap.reason) || "")}</small>
+                  </div>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" class="btn-info" data-bact="dl" data-stamp="${stamp}">تنزيل</button>
+                    <button type="button" class="btn-warn" data-bact="restore" data-stamp="${stamp}">استعادة</button>
+                  </div>
+                </div>
+              `;
+            }).join("")
+          : `<div class="log-item">لا يوجد سجل نسخ تاريخي بعد.</div>`;
+      }
+
+      async function restoreSnapshotToTenant(snap, label) {
+        if (!currentModalKey || !snap) return;
+        const payload = snap.data && typeof snap.data === "object" ? snap.data : snap;
+        if (!confirm(`تأكيد استعادة النسخة (${label}) إلى غرفة الزبون ${currentModalKey}؟`)) return;
+        await rtdb(`tenants/${encodeURIComponent(currentModalKey)}`, "PUT", payload);
+        if (payload.profile && payload.profile.quickPin) {
+          pinsMap[currentModalKey] = String(payload.profile.quickPin);
+          renderTable();
+        }
+        showAlert(`تمت استعادة النسخة الاحتياطية للزبون ${currentModalKey}.`, "ok");
+        log(`استعادة نسخة للزبون ${currentModalKey} (${label})`);
+      }
+
+      function downloadJson(obj, filename) {
+        const blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        a.click();
+      }
+
+      async function createLicense() {
+        const ownerName = $("ownerName").value.trim();
+        const phone = $("ownerPhone").value.trim();
+        let key = ($("customKey").value || "").trim().toUpperCase().replace(/\s+/g, "-");
+        const plan = $("planDuration").value;
+        const isLife = plan === "LIFETIME";
+        const expiresAt = isLife ? "LIFETIME" : ($("expiresAt").value || calcExpiryByPlan(plan));
+        const maxDevices = Math.max(1, Number($("maxDevices").value) || 1);
+        const defaultCurrency = $("defaultCurrency").value;
+        const defaultRate = Number($("defaultRate").value) || 1;
+
+        if (!ownerName) {
+          showAlert("يرجى إدخال اسم الزبون أو الشركة.", "err");
+          return;
+        }
+        if (!key) key = generateKey();
+
+        const payload = {
+          key,
+          ownerName,
+          phone,
+          plan,
+          isLifetime: isLife,
+          expiresAt,
+          maxDevices,
+          status: "active",
+          deviceId: "",
+          devices: [],
+          createdAt: new Date().toISOString()
+        };
+
+        const defaultFlags = {};
+        FEATURE_KEYS.forEach(([k]) => { defaultFlags[k] = true; });
+
+        try {
+          await rtdb(`licenses/${encodeURIComponent(key)}`, "PUT", payload);
+          await rtdb(`tenants/${encodeURIComponent(key)}/profile`, "PUT", {
+            companyName: ownerName,
+            phone,
+            address: "",
+            logoBase64: "",
+            defaultCurrency,
+            defaultRate,
+            updatedAt: new Date().toISOString()
+          });
+          await rtdb(`tenants/${encodeURIComponent(key)}/featureFlags`, "PUT", defaultFlags);
+          licensesMap[key] = payload;
+          localStorage.setItem(CACHE_KEY, JSON.stringify(licensesMap));
+          renderStats();
+          renderTable();
+          $("ownerName").value = "";
+          $("ownerPhone").value = "";
+          $("customKey").value = "";
+          showAlert(`تم إنشاء وتفعيل الكود بنجاح: ${key} (أجهزة: ${maxDevices})`, "ok");
+          log(`إنشاء كود جديد: ${key} (${plan}, أجهزة: ${maxDevices})`);
+        } catch (err) {
+          showAlert(`فشل حفظ الكود في السحابة: ${err.message}`, "err");
+          log(`فشل إنشاء كود: ${err.message}`);
+        }
+      }
+
+      $("planDuration").addEventListener("change", () => {
+        const plan = $("planDuration").value;
+        if (plan === "LIFETIME") {
+          $("expiresAt").value = "";
+          $("expiresAt").disabled = true;
+        } else {
+          $("expiresAt").disabled = false;
+          $("expiresAt").value = calcExpiryByPlan(plan);
+        }
+      });
+
+      $("btnSaveMaxDevices").addEventListener("click", async () => {
+        if (!currentModalKey) return;
+        const item = licensesMap[currentModalKey];
+        await persistDevices(currentModalKey, getDevicesArray(item), $("modalMaxDevices").value);
+        showAlert("تم تحديث الحد الأقصى للأجهزة.", "ok");
+      });
+
+      $("btnAddDevice").addEventListener("click", async () => {
+        if (!currentModalKey) return;
+        const devId = ($("newDeviceIdInput").value || "").trim().toUpperCase();
+        if (!devId) return alert("أدخل معرّف الجهاز (مثلاً DEV-1234ABCD).");
+        const item = licensesMap[currentModalKey];
+        const devs = getDevicesArray(item);
+        const maxDev = Math.max(1, Number($("modalMaxDevices").value || item.maxDevices || 1));
+        if (!devs.includes(devId) && devs.length >= maxDev) {
+          return alert(`تم بلوغ الحد الأقصى للأجهزة (${maxDev}). ارفع العدد أولاً أو ألغِ جهازاً.`);
+        }
+        if (!devs.includes(devId)) devs.push(devId);
+        await persistDevices(currentModalKey, devs, maxDev);
+        $("newDeviceIdInput").value = "";
+        showAlert(`تمت إضافة الجهاز ${devId}.`, "ok");
+        log(`إضافة جهاز ${devId} للزبون ${currentModalKey}`);
+      });
+
+      $("btnClearAllDevices").addEventListener("click", async () => {
+        if (!currentModalKey) return;
+        if (!confirm("إلغاء جميع الأجهزة المرتبطة بهذا الكود؟")) return;
+        const item = licensesMap[currentModalKey];
+        await persistDevices(currentModalKey, [], item.maxDevices || 1);
+        showAlert("تم إلغاء جميع الأجهزة.", "ok");
+        log(`إلغاء كل أجهزة الزبون ${currentModalKey}`);
+      });
+
+      $("devicesListBox").addEventListener("click", async (e) => {
+        const btn = e.target.closest("button[data-rm-dev]");
+        if (!btn || !currentModalKey) return;
+        const devId = btn.dataset.rmDev;
+        const item = licensesMap[currentModalKey];
+        const devs = getDevicesArray(item).filter((d) => d !== devId);
+        await persistDevices(currentModalKey, devs, item.maxDevices || 1);
+        showAlert(`تم إلغاء الجهاز ${devId}.`, "ok");
+        log(`إلغاء جهاز ${devId} للزبون ${currentModalKey}`);
+      });
+
+      $("btnUnlockAdmin").addEventListener("click", unlockAdmin);
+      $("adminPassInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); unlockAdmin(); }
+      });
+      $("btnLockAdmin").addEventListener("click", () => {
+        $("adminPassInput").value = "";
+        $("adminLockErr").classList.remove("show");
+        $("adminLock").classList.remove("hidden");
+      });
+      $("btnChangeAdminPass").addEventListener("click", () => {
+        const nextPass = prompt("أدخل كلمة السر الجديدة للوحة المالك:");
+        if (!nextPass || !nextPass.trim()) return;
+        localStorage.setItem(ADMIN_PASS_KEY, nextPass.trim());
+        showAlert("تم تحديث كلمة سر لوحة المالك.", "ok");
+        log("تم تغيير كلمة سر لوحة المالك.");
+      });
+
+      $("btnCreateKey").addEventListener("click", createLicense);
+      $("btnRefresh").addEventListener("click", loadLicenses);
+      $("btnCloseModal").addEventListener("click", () => $("customerModal").classList.remove("open"));
+      $("btnSaveFeaturesAndCode").addEventListener("click", async () => {
+        if (!currentModalKey) return;
+        const flags = {};
+        document.querySelectorAll("#featuresChecks input[data-feat]").forEach((inp) => {
+          flags[inp.dataset.feat] = inp.checked;
+        });
+        const customFeature = {
+          enabled: $("customFeatureEnabled").checked,
+          code: $("customFeatureCode").value,
+          updatedAt: new Date().toISOString()
+        };
+        try {
+          await rtdb(`tenants/${encodeURIComponent(currentModalKey)}/featureFlags`, "PUT", flags);
+          await rtdb(`tenants/${encodeURIComponent(currentModalKey)}/customFeature`, "PUT", customFeature);
+          showAlert(`تم حفظ الميزات والكود البرمجي للزبون ${currentModalKey}.`, "ok");
+          log(`تحديث ميزات/كود الزبون ${currentModalKey}`);
+        } catch (err) {
+          showAlert(`فشل الحفظ: ${err.message}`, "err");
+        }
+      });
+
+      $("btnDownloadLatestBackup").addEventListener("click", () => {
+        if (!currentBackupBundle.latest) return alert("لا توجد نسخة أخيرة متاحة.");
+        downloadJson(currentBackupBundle.latest, `Backup-${currentModalKey}-latest.json`);
+      });
+      $("btnRestoreLatestBackup").addEventListener("click", async () => {
+        if (!currentBackupBundle.latest) return alert("لا توجد نسخة أخيرة متاحة.");
+        await restoreSnapshotToTenant(currentBackupBundle.latest, "latest");
+      });
+
+      $("backupHistoryList").addEventListener("click", async (e) => {
+        const btn = e.target.closest("button[data-bact]");
+        if (!btn) return;
+        const stamp = btn.dataset.stamp;
+        const snap = currentBackupBundle.history[stamp];
+        if (!snap) return;
+        if (btn.dataset.bact === "dl") {
+          downloadJson(snap, `Backup-${currentModalKey}-${stamp}.json`);
+        } else if (btn.dataset.bact === "restore") {
+          await restoreSnapshotToTenant(snap, stamp);
+        }
+      });
+
+      $("btnTestConn").addEventListener("click", async () => {
+        try {
+          await rtdb("licenses", "GET");
+          setConn(true, "الاتصال سليم 100%");
+          showAlert("تم التحقق من الاتصال بقاعدة البيانات بنجاح.", "ok");
+          log("فحص الاتصال ناجح.");
+        } catch (err) {
+          setConn(false, "فشل الاتصال");
+          showAlert(`فشل فحص الاتصال: ${err.message}`, "err");
+          log(`فحص الاتصال فاشل: ${err.message}`);
+        }
+      });
+
+      $("searchBox").addEventListener("input", renderTable);
+      $("filterStatus").addEventListener("change", renderTable);
+
+      $("licensesBody").addEventListener("click", async (e) => {
+        const btn = e.target.closest("button[data-act]");
+        if (!btn) return;
+        const act = btn.dataset.act;
+        const key = btn.dataset.key;
+        const item = licensesMap[key];
+        if (!item) return;
+
+        try {
+          if (act === "manage") {
+            await openCustomerModal(key);
+            return;
+          }
+          if (act === "reveal_pin") {
+            const span = document.querySelector(`[data-pin-txt="${CSS.escape(key)}"]`);
+            if (span) {
+              const shown = span.textContent === btn.dataset.pin;
+              span.textContent = shown ? "••••" : btn.dataset.pin;
+              btn.textContent = shown ? "إظهار" : "إخفاء";
+            }
+            return;
+          }
+          if (act === "copy") {
+            await navigator.clipboard.writeText(key);
+            showAlert(`تم نسخ الكود: ${key}`, "ok");
+            return;
+          }
+          if (act === "toggle") {
+            const nextStatus = item.status === "active" ? "stopped" : "active";
+            await rtdb(`licenses/${encodeURIComponent(key)}/status`, "PUT", nextStatus);
+            item.status = nextStatus;
+            log(`تغيير حالة الكود ${key} إلى ${nextStatus}`);
+          } else if (act === "renew") {
+            const base = item.expiresAt && !isExpired(item) && !isLifetimeLic(item) ? new Date(item.expiresAt) : new Date();
+            base.setFullYear(base.getFullYear() + 1);
+            const nextDate = base.toISOString().slice(0, 10);
+            await rtdb(`licenses/${encodeURIComponent(key)}/expiresAt`, "PUT", nextDate);
+            await rtdb(`licenses/${encodeURIComponent(key)}/isLifetime`, "PUT", false);
+            item.expiresAt = nextDate;
+            item.isLifetime = false;
+            log(`تجديد الكود ${key} حتى ${nextDate}`);
+          } else if (act === "unbind") {
+            await persistDevices(key, [], item.maxDevices || 1);
+            log(`فك ارتباط الأجهزة عن الكود ${key}`);
+          } else if (act === "del") {
+            if (!confirm(`هل أنت متأكد من حذف الكود ${key}؟`)) return;
+            await rtdb(`licenses/${encodeURIComponent(key)}`, "DELETE");
+            delete licensesMap[key];
+            log(`حذف الكود ${key}`);
+          }
+          localStorage.setItem(CACHE_KEY, JSON.stringify(licensesMap));
+          renderStats();
+          renderTable();
+          showAlert("تم تنفيذ العملية بنجاح.", "ok");
+        } catch (err) {
+          showAlert(`خطأ أثناء التنفيذ: ${err.message}`, "err");
+          log(`خطأ إجراء (${act}) على ${key}: ${err.message}`);
+        }
+      });
+
+      $("btnExportJson").addEventListener("click", () => {
+        downloadJson(licensesMap, `nidal-licenses-${new Date().toISOString().slice(0, 10)}.json`);
+        log("تم تصدير ملف JSON للتراخيص.");
+      });
+
+      $("btnImportTrigger").addEventListener("click", () => $("importFile").click());
+      $("importFile").addEventListener("change", async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          await rtdb("licenses", "PATCH", parsed);
+          await loadLicenses();
+          showAlert("تم استيراد التراخيص ورفعها للسحابة.", "ok");
+          log(`استيراد ملف ${file.name}`);
+        } catch (err) {
+          showAlert(`فشل الاستيراد: ${err.message}`, "err");
+        }
+      });
+
+      $("expiresAt").value = calcExpiryByPlan("1Y");
+    })();
+  </script>
+</body>
+</html>
